@@ -25,15 +25,20 @@ En esta fase la página solo indica que el motor está en desarrollo.
 
 ## Fase 2: simulación automática
 
-El bot de `scripts/simular.ts` ejecuta las nueve combinaciones de tres
-estrategias de compra y tres ritmos de clic. Cada partida avanza con el mismo
-`tick` del motor, no agrega recursos y termina al ganar o al llegar a tres
-horas simuladas. El modo de cero clics usa hasta tres clics por segundo solo
-hasta comprar el primer rover.
+El bot de `scripts/simular.ts` compara las tres prioridades anteriores y una
+política mixta, con 1 y 3 clics por segundo. También incluye controles de
+prioridad exclusiva, sin drones y por recuperación de O2. Cada partida usa las
+acciones públicas y el mismo `tick`, no agrega recursos y termina al ganar o
+al llegar a tres horas simuladas.
+
+El simulador admite ajustes independientes para las tasas de rover,
+propagación y bonificación del dron. Se pasan al tick sin modificar `REGLAS`.
+El informe incluye hitos, limpieza del mapa, primeras acciones e intervalos de
+inactividad.
 
 ```sh
 npm run simulate
 ```
 
-El informe incluye los hitos, compras, celdas limpiadas y períodos de más de
-dos minutos sin compras ni limpieza.
+La comparativa actual está guardada en
+[reports/comparativa-ajustes-balance.md](reports/comparativa-ajustes-balance.md).

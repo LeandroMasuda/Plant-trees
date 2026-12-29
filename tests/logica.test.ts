@@ -3,6 +3,7 @@ import {
   arbolesEnterosVisibles,
   comprarDron,
   comprarRover,
+  combinarReglas,
   crearEstadoInicial,
   limpiar,
   obtenerCelda,
@@ -179,6 +180,43 @@ describe("tick y propagación", () => {
 
     tick(estado);
     expect(destino.arboles).toBe(400);
+  });
+
+  it("acepta tasas alternativas por tick sin mutar REGLAS", () => {
+    const estadoRover = crearEstadoInicial();
+    estadoRover.rovers = 1;
+    tick(estadoRover, combinarReglas({ arbolesPorSegundoRover: 3 }));
+    expect(totalArboles(estadoRover)).toBeCloseTo(0.3);
+
+    const estadoSemillas = crearEstadoInicial();
+    const origen = obtenerCelda(estadoSemillas, 24, 24);
+    if (origen === undefined) {
+      throw new Error("No se encontró la celda central.");
+    }
+    origen.arboles = 200;
+    tick(
+      estadoSemillas,
+      combinarReglas({ arbolesPropagadosPorSegundo: 2 }),
+    );
+    expect(obtenerCelda(estadoSemillas, 23, 24)?.arboles).toBeCloseTo(0.2);
+
+    const estadoDron = crearEstadoInicial();
+    estadoDron.celdas[0]!.arboles = 100;
+    estadoDron.drones = 1;
+    tick(estadoDron, combinarReglas({ bonoOxigenoPorDron: 0.25 }));
+    expect(estadoDron.oxigeno).toBeCloseTo(0.125);
+    expect(REGLAS.arbolesPorSegundoRover).toBe(2);
+    expect(REGLAS.arbolesPropagadosPorSegundo).toBe(1);
+    expect(REGLAS.bonoOxigenoPorDron).toBe(0.1);
+  });
+
+  it("rechaza ajustes de balance no finitos o negativos", () => {
+    expect(() =>
+      combinarReglas({ bonoOxigenoPorDron: Number.NaN }),
+    ).toThrow(RangeError);
+    expect(() =>
+      combinarReglas({ arbolesPorSegundoRover: -1 }),
+    ).toThrow(RangeError);
   });
 });
 

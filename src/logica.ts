@@ -1,4 +1,32 @@
-export const REGLAS = Object.freeze({
+export interface ReglasJuego {
+  anchoMapa: number;
+  altoMapa: number;
+  anchoZonaFertilInicial: number;
+  arbolesMaximosPorCelda: number;
+  arbolesPorClic: number;
+  arbolesPorO2: number;
+  arbolesMinimosParaPropagar: number;
+  arbolesPropagadosPorSegundo: number;
+  costoLimpiar: number;
+  costoInicialRover: number;
+  costoInicialDron: number;
+  aumentoPrecioCompra: number;
+  arbolesPorSegundoRover: number;
+  bonoOxigenoPorDron: number;
+  arbolesParaGanar: number;
+  ticksPorSegundo: number;
+}
+
+export type AjustesDeBalance = Partial<
+  Pick<
+    ReglasJuego,
+    | "arbolesPorSegundoRover"
+    | "arbolesPropagadosPorSegundo"
+    | "bonoOxigenoPorDron"
+  >
+>;
+
+export const REGLAS: Readonly<ReglasJuego> = Object.freeze({
   anchoMapa: 50,
   altoMapa: 50,
   anchoZonaFertilInicial: 3,
@@ -16,6 +44,18 @@ export const REGLAS = Object.freeze({
   arbolesParaGanar: 1_000_000,
   ticksPorSegundo: 10,
 });
+
+export function combinarReglas(
+  ajustes: AjustesDeBalance = {},
+): Readonly<ReglasJuego> {
+  for (const valor of Object.values(ajustes)) {
+    if (!Number.isFinite(valor) || valor < 0) {
+      throw new RangeError("Los ajustes de balance deben ser finitos y no negativos.");
+    }
+  }
+
+  return Object.freeze({ ...REGLAS, ...ajustes });
+}
 
 export interface Celda {
   fertil: boolean;
@@ -96,10 +136,13 @@ export function arbolesEnterosVisibles(estado: EstadoJuego): number {
   return Math.floor(totalArboles(estado));
 }
 
-export function produccionOxigenoPorSegundo(estado: EstadoJuego): number {
+export function produccionOxigenoPorSegundo(
+  estado: EstadoJuego,
+  reglas: Readonly<ReglasJuego> = REGLAS,
+): number {
   return (
-    (totalArboles(estado) / REGLAS.arbolesPorO2) *
-    (1 + REGLAS.bonoOxigenoPorDron * estado.drones)
+    (totalArboles(estado) / reglas.arbolesPorO2) *
+    (1 + reglas.bonoOxigenoPorDron * estado.drones)
   );
 }
 
@@ -222,12 +265,15 @@ function aplicarPropagacion(
   estado: EstadoJuego,
   fuentes: number[],
   celdasFertiles: number[],
+  reglas: Readonly<ReglasJuego>,
 ): number {
   if (fuentes.length === 0) {
     return 0;
   }
 
   const envios = new Float64Array(totalCeldas);
+  const arbolesPropagadosPorTick =
+    reglas.arbolesPropagadosPorSegundo / reglas.ticksPorSegundo;
 
   for (const indice of fuentes) {
     const x = indice % REGLAS.anchoMapa;
@@ -273,6 +319,7 @@ function aplicarPropagacion(
 function buscarCeldaParaRover(
   estado: EstadoJuego,
   celdasFertiles: number[],
+  reglas: Readonly<ReglasJuego>,
 ): number {
   let destino = -1;
   let maximoActual = -1;
@@ -281,7 +328,7 @@ function buscarCeldaParaRover(
     const celda = estado.celdas[indice];
     if (
       celda !== undefined &&
-      celda.arboles < REGLAS.arbolesMaximosPorCelda &&
+      celda.arboles < reglas.arbolesMaximosPorCelda &&
       celda.arboles > maximoActual
     ) {
       destino = indice;
@@ -295,9 +342,12 @@ function buscarCeldaParaRover(
 function asignarTrabajoRovers(
   estado: EstadoJuego,
   celdasFertiles: number[],
+  reglas: Readonly<ReglasJuego>,
 ): number {
   let arbolesAgregados = 0;
-  let destino = buscarCeldaParaRover(estado, celdasFertiles);
+  const arbolesRoverPorTick =
+    reglas.arbolesPorSegundoRover / reglas.ticksPorSegundo;
+  let destino = buscarCeldaParaRover(estado, celdasFertiles, reglas);
 
   for (let rover = 0; rover < estado.rovers && destino !== -1; rover += 1) {
     const celda = estado.celdas[destino];
@@ -307,20 +357,23 @@ function asignarTrabajoRovers(
 
     const arbolesPrevios = celda.arboles;
     celda.arboles = Math.min(
-      REGLAS.arbolesMaximosPorCelda,
+      reglas.arbolesMaximosPorCelda,
       celda.arboles + arbolesRoverPorTick,
     );
     arbolesAgregados += celda.arboles - arbolesPrevios;
 
-    if (celda.arboles >= REGLAS.arbolesMaximosPorCelda) {
-      destino = buscarCeldaParaRover(estado, celdasFertiles);
+    if (celda.arboles >= reglas.arbolesMaximosPorCelda) {
+      destino = buscarCeldaParaRover(estado, celdasFertiles, reglas);
     }
   }
 
   return arbolesAgregados;
 }
 
-export function tick(estado: EstadoJuego): number {
+export function tick(
+  estado: EstadoJuego,
+  reglas: Readonly<ReglasJuego> = REGLAS,
+): number {
   if (estado.ganado) {
     return totalArboles(estado);
   }
@@ -338,22 +391,22 @@ export function tick(estado: EstadoJuego): number {
     arbolesAlInicio += celda.arboles;
     if (celda.fertil) {
       celdasFertiles.push(indice);
-      if (celda.arboles >= REGLAS.arbolesMinimosParaPropagar) {
+      if (celda.arboles >= reglas.arbolesMinimosParaPropagar) {
         fuentes.push(indice);
       }
     }
   }
 
   estado.oxigeno +=
-    ((arbolesAlInicio / REGLAS.arbolesPorO2) *
-      (1 + REGLAS.bonoOxigenoPorDron * estado.drones)) /
-    REGLAS.ticksPorSegundo;
+    ((arbolesAlInicio / reglas.arbolesPorO2) *
+      (1 + reglas.bonoOxigenoPorDron * estado.drones)) /
+    reglas.ticksPorSegundo;
 
   const arbolesAlFinal =
     arbolesAlInicio +
-    aplicarPropagacion(estado, fuentes, celdasFertiles) +
-    asignarTrabajoRovers(estado, celdasFertiles);
+    aplicarPropagacion(estado, fuentes, celdasFertiles, reglas) +
+    asignarTrabajoRovers(estado, celdasFertiles, reglas);
   estado.ticks += 1;
-  estado.ganado = arbolesAlFinal >= REGLAS.arbolesParaGanar;
+  estado.ganado = arbolesAlFinal >= reglas.arbolesParaGanar;
   return arbolesAlFinal;
 }

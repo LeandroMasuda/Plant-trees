@@ -1,3 +1,3 @@
-import { formatearInforme, simularTodasLasPartidas } from "../src/simulacion.ts";
+import { formatearInforme, simularComparativa } from "../src/simulacion.ts";
 
-console.log(formatearInforme(simularTodasLasPartidas()));
+console.log(formatearInforme(simularComparativa()));
