@@ -1,427 +1,328 @@
-export interface ReglasJuego {
-  anchoMapa: number;
-  altoMapa: number;
-  anchoZonaFertilInicial: number;
-  arbolesMaximosPorCelda: number;
-  arbolesPorClic: number;
-  arbolesPorO2: number;
-  arbolesMinimosParaPropagar: number;
-  arbolesPropagadosPorSegundo: number;
-  costoLimpiar: number;
-  costoInicialRover: number;
-  costoInicialDron: number;
-  aumentoPrecioCompra: number;
-  arbolesPorSegundoRover: number;
-  bonoOxigenoPorDron: number;
-  arbolesParaGanar: number;
-  ticksPorSegundo: number;
-}
-
-export type AjustesDeBalance = Partial<
-  Pick<
-    ReglasJuego,
-    | "arbolesPorSegundoRover"
-    | "arbolesPropagadosPorSegundo"
-    | "bonoOxigenoPorDron"
-  >
->;
-
-export const REGLAS: Readonly<ReglasJuego> = Object.freeze({
-  anchoMapa: 50,
-  altoMapa: 50,
-  anchoZonaFertilInicial: 3,
-  arbolesMaximosPorCelda: 400,
-  arbolesPorClic: 5,
-  arbolesPorO2: 100,
-  arbolesMinimosParaPropagar: 200,
-  arbolesPropagadosPorSegundo: 2,
-  costoLimpiar: 20,
-  costoInicialRover: 50,
-  costoInicialDron: 200,
-  aumentoPrecioCompra: 0.15,
-  arbolesPorSegundoRover: 2,
-  bonoOxigenoPorDron: 0.1,
-  arbolesParaGanar: 1_000_000,
+export const REGLAS = Object.freeze({
   ticksPorSegundo: 10,
+  cargasIniciales: 10,
+  capacidadInicial: 10,
+  cargasExtraPorMejora: 5,
+  intervaloRecargaInicialTicks: 20,
+  intervalosRecargaPorNivelTicks: Object.freeze([15, 10, 5] as const),
+  crecimientoInicialTicks: 200,
+  crecimientoPorNivelTicks: Object.freeze([160, 120, 80] as const),
+  etapasCrecimiento: 3,
+  monedaPorPlantacionManual: 1,
+  monedasPorArbolAdulto: 5,
+  arbolesAdultosParaGanar: 100,
+  distanciaMinimaArboles: 2.5,
+  radioZonaSembrable: 24,
+  intervaloRobotTicks: 80,
+  radioRobot: 12,
 });
 
-export function combinarReglas(
-  ajustes: AjustesDeBalance = {},
-): Readonly<ReglasJuego> {
-  for (const valor of Object.values(ajustes)) {
-    if (!Number.isFinite(valor) || valor < 0) {
-      throw new RangeError("Los ajustes de balance deben ser finitos y no negativos.");
-    }
-  }
+export const PRECIOS_MEJORAS = Object.freeze({
+  capacidad: Object.freeze([25, 60, 120] as const),
+  recarga: Object.freeze([30, 70, 150] as const),
+  crecimiento: Object.freeze([40, 90, 180] as const),
+  robotSembrador: 120,
+});
 
-  return Object.freeze({ ...REGLAS, ...ajustes });
+export type Mejora = keyof typeof PRECIOS_MEJORAS;
+export type EtapaCrecimiento = 1 | 2 | 3;
+
+export interface CoordenadaMundo {
+  x: number;
+  z: number;
 }
 
-export interface Celda {
-  fertil: boolean;
-  arboles: number;
+export interface Semilla extends CoordenadaMundo {
+  id: number;
+  edadTicks: number;
+  etapa: EtapaCrecimiento;
+  adulta: boolean;
 }
 
 export interface EstadoJuego {
-  celdas: Celda[];
-  oxigeno: number;
-  rovers: number;
-  drones: number;
-  precioProximoRover: number;
-  precioProximoDron: number;
-  ticks: number;
+  monedas: number;
+  semillasDisponibles: number;
+  ticksRecarga: number;
+  semillas: Semilla[];
+  ticksTranscurridos: number;
+  nivelCapacidad: number;
+  nivelRecarga: number;
+  nivelCrecimiento: number;
+  robotSembrador: boolean;
+  ticksRobot: number;
+  intentosRobot: number;
+  siguienteIdSemilla: number;
   ganado: boolean;
 }
 
-const totalCeldas = REGLAS.anchoMapa * REGLAS.altoMapa;
-const arbolesRoverPorTick =
-  REGLAS.arbolesPorSegundoRover / REGLAS.ticksPorSegundo;
+export interface EventosTick {
+  monedasGanadas: number;
+  arbolesAdultosNuevos: CoordenadaMundo[];
+  semillasDelRobot: CoordenadaMundo[];
+  victoriaNueva: boolean;
+}
 
 export function crearEstadoInicial(): EstadoJuego {
-  const inicioZona = Math.floor(
-    (REGLAS.anchoMapa - REGLAS.anchoZonaFertilInicial) / 2,
-  );
-  const finZona = inicioZona + REGLAS.anchoZonaFertilInicial;
-  const celdas = Array.from({ length: totalCeldas }, (_, indice) => {
-    const x = indice % REGLAS.anchoMapa;
-    const y = Math.floor(indice / REGLAS.anchoMapa);
-    const fertil =
-      x >= inicioZona && x < finZona && y >= inicioZona && y < finZona;
-    return { fertil, arboles: 0 };
-  });
-
   return {
-    celdas,
-    oxigeno: 0,
-    rovers: 0,
-    drones: 0,
-    precioProximoRover: REGLAS.costoInicialRover,
-    precioProximoDron: REGLAS.costoInicialDron,
-    ticks: 0,
+    monedas: 0,
+    semillasDisponibles: REGLAS.cargasIniciales,
+    ticksRecarga: 0,
+    semillas: [],
+    ticksTranscurridos: 0,
+    nivelCapacidad: 0,
+    nivelRecarga: 0,
+    nivelCrecimiento: 0,
+    robotSembrador: false,
+    ticksRobot: 0,
+    intentosRobot: 0,
+    siguienteIdSemilla: 1,
     ganado: false,
   };
 }
 
-function indiceCelda(x: number, y: number): number | undefined {
+export function capacidadSemillas(estado: EstadoJuego): number {
+  return (
+    REGLAS.capacidadInicial +
+    estado.nivelCapacidad * REGLAS.cargasExtraPorMejora
+  );
+}
+
+export function intervaloRecargaTicks(estado: EstadoJuego): number {
+  return (
+    REGLAS.intervalosRecargaPorNivelTicks[estado.nivelRecarga - 1] ??
+    REGLAS.intervaloRecargaInicialTicks
+  );
+}
+
+export function crecimientoTotalTicks(estado: EstadoJuego): number {
+  return (
+    REGLAS.crecimientoPorNivelTicks[estado.nivelCrecimiento - 1] ??
+    REGLAS.crecimientoInicialTicks
+  );
+}
+
+export function totalArbolesAdultos(estado: EstadoJuego): number {
+  return estado.semillas.reduce(
+    (total, semilla) => total + Number(semilla.adulta),
+    0,
+  );
+}
+
+function dentroDeLaZona(x: number, z: number): boolean {
+  return (
+    x * x + z * z <= REGLAS.radioZonaSembrable * REGLAS.radioZonaSembrable
+  );
+}
+
+export function puedePlantarSemilla(
+  estado: EstadoJuego,
+  x: number,
+  z: number,
+): boolean {
   if (
-    !Number.isInteger(x) ||
-    !Number.isInteger(y) ||
-    x < 0 ||
-    y < 0 ||
-    x >= REGLAS.anchoMapa ||
-    y >= REGLAS.altoMapa
+    estado.ganado ||
+    estado.semillasDisponibles <= 0 ||
+    !Number.isFinite(x) ||
+    !Number.isFinite(z) ||
+    !dentroDeLaZona(x, z)
   ) {
-    return undefined;
-  }
-
-  return y * REGLAS.anchoMapa + x;
-}
-
-export function obtenerCelda(
-  estado: EstadoJuego,
-  x: number,
-  y: number,
-): Celda | undefined {
-  const indice = indiceCelda(x, y);
-  return indice === undefined ? undefined : estado.celdas[indice];
-}
-
-export function estaPropagando(
-  celda: Celda,
-  reglas: Readonly<ReglasJuego> = REGLAS,
-): boolean {
-  return celda.fertil && celda.arboles >= reglas.arbolesMinimosParaPropagar;
-}
-
-export function totalArboles(estado: EstadoJuego): number {
-  return estado.celdas.reduce((total, celda) => total + celda.arboles, 0);
-}
-
-export function arbolesEnterosVisibles(estado: EstadoJuego): number {
-  return Math.floor(totalArboles(estado));
-}
-
-export function produccionOxigenoPorSegundo(
-  estado: EstadoJuego,
-  reglas: Readonly<ReglasJuego> = REGLAS,
-): number {
-  return (
-    (totalArboles(estado) / reglas.arbolesPorO2) *
-    (1 + reglas.bonoOxigenoPorDron * estado.drones)
-  );
-}
-
-function actualizarVictoria(estado: EstadoJuego): void {
-  estado.ganado = totalArboles(estado) >= REGLAS.arbolesParaGanar;
-}
-
-export function puedePlantar(
-  estado: EstadoJuego,
-  x: number,
-  y: number,
-): boolean {
-  if (estado.ganado) {
     return false;
   }
 
-  const celda = obtenerCelda(estado, x, y);
-  return (
-    celda !== undefined &&
-    celda.fertil &&
-    celda.arboles < REGLAS.arbolesMaximosPorCelda
-  );
-}
-
-export function plantar(estado: EstadoJuego, x: number, y: number): boolean {
-  if (!puedePlantar(estado, x, y)) {
-    return false;
-  }
-
-  const celda = obtenerCelda(estado, x, y);
-  if (celda === undefined) {
-    return false;
-  }
-
-  celda.arboles = Math.min(
-    REGLAS.arbolesMaximosPorCelda,
-    celda.arboles + REGLAS.arbolesPorClic,
-  );
-  actualizarVictoria(estado);
-  return true;
-}
-
-function tieneVecinaFertil(estado: EstadoJuego, x: number, y: number): boolean {
-  const vecinas = [
-    [x - 1, y],
-    [x + 1, y],
-    [x, y - 1],
-    [x, y + 1],
-  ];
-
-  return vecinas.some(([vecinaX, vecinaY]) => {
-    if (vecinaX === undefined || vecinaY === undefined) {
-      return false;
-    }
-
-    return obtenerCelda(estado, vecinaX, vecinaY)?.fertil === true;
+  const distanciaMinimaCuadrada =
+    REGLAS.distanciaMinimaArboles * REGLAS.distanciaMinimaArboles;
+  return estado.semillas.every((semilla) => {
+    const diferenciaX = semilla.x - x;
+    const diferenciaZ = semilla.z - z;
+    return (
+      diferenciaX * diferenciaX + diferenciaZ * diferenciaZ >=
+      distanciaMinimaCuadrada - 1e-9
+    );
   });
 }
 
-export function esObjetivoDeLimpieza(
+function plantarInterno(
   estado: EstadoJuego,
   x: number,
-  y: number,
+  z: number,
+  recompensaManual: boolean,
 ): boolean {
-  if (estado.ganado) {
+  if (!puedePlantarSemilla(estado, x, z)) {
     return false;
   }
 
-  const celda = obtenerCelda(estado, x, y);
-  return (
-    celda !== undefined &&
-    !celda.fertil &&
-    tieneVecinaFertil(estado, x, y)
-  );
+  estado.semillasDisponibles -= 1;
+  if (recompensaManual) {
+    estado.monedas += REGLAS.monedaPorPlantacionManual;
+  }
+  estado.semillas.push({
+    id: estado.siguienteIdSemilla,
+    x,
+    z,
+    edadTicks: 0,
+    etapa: 1,
+    adulta: false,
+  });
+  estado.siguienteIdSemilla += 1;
+  return true;
 }
 
-export function puedeLimpiar(
+export function plantarSemilla(
   estado: EstadoJuego,
   x: number,
-  y: number,
+  z: number,
 ): boolean {
-  return (
-    esObjetivoDeLimpieza(estado, x, y) &&
-    estado.oxigeno >= REGLAS.costoLimpiar
-  );
+  return plantarInterno(estado, x, z, true);
 }
 
-export function limpiar(estado: EstadoJuego, x: number, y: number): boolean {
-  if (!puedeLimpiar(estado, x, y)) {
-    return false;
-  }
-
-  const celda = obtenerCelda(estado, x, y);
-  if (celda === undefined) {
-    return false;
-  }
-
-  estado.oxigeno -= REGLAS.costoLimpiar;
-  celda.fertil = true;
-  return true;
-}
-
-export function comprarRover(estado: EstadoJuego): boolean {
-  if (estado.ganado || estado.oxigeno < estado.precioProximoRover) {
-    return false;
-  }
-
-  estado.oxigeno -= estado.precioProximoRover;
-  estado.rovers += 1;
-  estado.precioProximoRover = Math.ceil(
-    estado.precioProximoRover * (1 + REGLAS.aumentoPrecioCompra),
-  );
-  return true;
-}
-
-export function comprarDron(estado: EstadoJuego): boolean {
-  if (estado.ganado || estado.oxigeno < estado.precioProximoDron) {
-    return false;
-  }
-
-  estado.oxigeno -= estado.precioProximoDron;
-  estado.drones += 1;
-  estado.precioProximoDron = Math.ceil(
-    estado.precioProximoDron * (1 + REGLAS.aumentoPrecioCompra),
-  );
-  return true;
-}
-
-function aplicarPropagacion(
+export function precioSiguienteMejora(
   estado: EstadoJuego,
-  fuentes: number[],
-  celdasFertiles: number[],
-  reglas: Readonly<ReglasJuego>,
-): number {
-  if (fuentes.length === 0) {
-    return 0;
+  mejora: Mejora,
+): number | null {
+  if (mejora === "robotSembrador") {
+    return estado.robotSembrador
+      ? null
+      : PRECIOS_MEJORAS.robotSembrador;
   }
 
-  const envios = new Float64Array(totalCeldas);
-  const arbolesPropagadosPorTick =
-    reglas.arbolesPropagadosPorSegundo / reglas.ticksPorSegundo;
-
-  for (const indice of fuentes) {
-    const x = indice % REGLAS.anchoMapa;
-    const y = Math.floor(indice / REGLAS.anchoMapa);
-    const vecinas = [
-      indiceCelda(x - 1, y),
-      indiceCelda(x + 1, y),
-      indiceCelda(x, y - 1),
-      indiceCelda(x, y + 1),
-    ];
-
-    for (const vecina of vecinas) {
-      if (vecina === undefined || !estado.celdas[vecina]?.fertil) {
-        continue;
-      }
-
-      const envioActual = envios[vecina];
-      if (envioActual !== undefined) {
-        envios[vecina] = envioActual + arbolesPropagadosPorTick;
-      }
-    }
-  }
-
-  let arbolesAgregados = 0;
-  for (const indice of celdasFertiles) {
-    const celda = estado.celdas[indice];
-    const envio = envios[indice];
-    if (celda === undefined || envio === undefined || envio === 0) {
-      continue;
-    }
-
-    const arbolesPrevios = celda.arboles;
-    celda.arboles = Math.min(
-      REGLAS.arbolesMaximosPorCelda,
-      celda.arboles + envio,
-    );
-    arbolesAgregados += celda.arboles - arbolesPrevios;
-  }
-
-  return arbolesAgregados;
+  const nivel =
+    mejora === "capacidad"
+      ? estado.nivelCapacidad
+      : mejora === "recarga"
+        ? estado.nivelRecarga
+        : estado.nivelCrecimiento;
+  return PRECIOS_MEJORAS[mejora][nivel] ?? null;
 }
 
-function buscarCeldaParaRover(
+export function comprarMejora(
   estado: EstadoJuego,
-  celdasFertiles: number[],
-  reglas: Readonly<ReglasJuego>,
-): number {
-  let destino = -1;
-  let maximoActual = -1;
-
-  for (const indice of celdasFertiles) {
-    const celda = estado.celdas[indice];
-    if (
-      celda !== undefined &&
-      celda.arboles < reglas.arbolesMaximosPorCelda &&
-      celda.arboles > maximoActual
-    ) {
-      destino = indice;
-      maximoActual = celda.arboles;
-    }
+  mejora: Mejora,
+): boolean {
+  const precio = precioSiguienteMejora(estado, mejora);
+  if (estado.ganado || precio === null || estado.monedas < precio) {
+    return false;
   }
 
-  return destino;
-}
-
-function asignarTrabajoRovers(
-  estado: EstadoJuego,
-  celdasFertiles: number[],
-  reglas: Readonly<ReglasJuego>,
-): number {
-  let arbolesAgregados = 0;
-  const arbolesRoverPorTick =
-    reglas.arbolesPorSegundoRover / reglas.ticksPorSegundo;
-  let destino = buscarCeldaParaRover(estado, celdasFertiles, reglas);
-
-  for (let rover = 0; rover < estado.rovers && destino !== -1; rover += 1) {
-    const celda = estado.celdas[destino];
-    if (celda === undefined) {
+  estado.monedas -= precio;
+  switch (mejora) {
+    case "capacidad":
+      estado.nivelCapacidad += 1;
       break;
-    }
+    case "recarga":
+      estado.nivelRecarga += 1;
+      break;
+    case "crecimiento":
+      estado.nivelCrecimiento += 1;
+      break;
+    case "robotSembrador":
+      estado.robotSembrador = true;
+      estado.ticksRobot = 0;
+      break;
+  }
+  return true;
+}
 
-    const arbolesPrevios = celda.arboles;
-    celda.arboles = Math.min(
-      reglas.arbolesMaximosPorCelda,
-      celda.arboles + arbolesRoverPorTick,
-    );
-    arbolesAgregados += celda.arboles - arbolesPrevios;
+function buscarLugarParaRobot(
+  estado: EstadoJuego,
+  jugador: CoordenadaMundo,
+): CoordenadaMundo | null {
+  const anguloDorado = Math.PI * (3 - Math.sqrt(5));
+  const rotacion = estado.intentosRobot * 0.83;
 
-    if (celda.arboles >= reglas.arbolesMaximosPorCelda) {
-      destino = buscarCeldaParaRover(estado, celdasFertiles, reglas);
+  for (let indice = 0; indice < 24; indice += 1) {
+    const radio = 3.5 + (indice % 4) * 2.5;
+    const angulo = indice * anguloDorado + rotacion;
+    const punto = {
+      x: jugador.x + Math.cos(angulo) * radio,
+      z: jugador.z + Math.sin(angulo) * radio,
+    };
+    if (
+      radio <= REGLAS.radioRobot &&
+      puedePlantarSemilla(estado, punto.x, punto.z)
+    ) {
+      return punto;
     }
   }
 
-  return arbolesAgregados;
+  return null;
+}
+
+function eventosVacios(): EventosTick {
+  return {
+    monedasGanadas: 0,
+    arbolesAdultosNuevos: [],
+    semillasDelRobot: [],
+    victoriaNueva: false,
+  };
 }
 
 export function tick(
   estado: EstadoJuego,
-  reglas: Readonly<ReglasJuego> = REGLAS,
-): number {
+  jugador: CoordenadaMundo = { x: 0, z: 0 },
+): EventosTick {
   if (estado.ganado) {
-    return totalArboles(estado);
+    return eventosVacios();
   }
 
-  const fuentes: number[] = [];
-  const celdasFertiles: number[] = [];
-  let arbolesAlInicio = 0;
+  estado.ticksTranscurridos += 1;
+  if (estado.semillasDisponibles < capacidadSemillas(estado)) {
+    estado.ticksRecarga += 1;
+    if (estado.ticksRecarga >= intervaloRecargaTicks(estado)) {
+      estado.semillasDisponibles += 1;
+      estado.ticksRecarga -= intervaloRecargaTicks(estado);
+      if (estado.semillasDisponibles >= capacidadSemillas(estado)) {
+        estado.ticksRecarga = 0;
+      }
+    }
+  } else {
+    estado.ticksRecarga = 0;
+  }
 
-  for (let indice = 0; indice < estado.celdas.length; indice += 1) {
-    const celda = estado.celdas[indice];
-    if (celda === undefined) {
+  const eventos = eventosVacios();
+  const duracionCrecimiento = crecimientoTotalTicks(estado);
+  for (const semilla of estado.semillas) {
+    if (semilla.adulta) {
       continue;
     }
 
-    arbolesAlInicio += celda.arboles;
-    if (celda.fertil) {
-      celdasFertiles.push(indice);
-      if (estaPropagando(celda, reglas)) {
-        fuentes.push(indice);
+    semilla.edadTicks += 1;
+    if (semilla.edadTicks >= duracionCrecimiento) {
+      semilla.edadTicks = duracionCrecimiento;
+      semilla.etapa = 3;
+      semilla.adulta = true;
+      estado.monedas += REGLAS.monedasPorArbolAdulto;
+      eventos.monedasGanadas += REGLAS.monedasPorArbolAdulto;
+      eventos.arbolesAdultosNuevos.push({ x: semilla.x, z: semilla.z });
+    } else {
+      semilla.etapa = Math.min(
+        REGLAS.etapasCrecimiento,
+        Math.floor(
+          (semilla.edadTicks * REGLAS.etapasCrecimiento) /
+            duracionCrecimiento,
+        ) + 1,
+      ) as EtapaCrecimiento;
+    }
+  }
+
+  if (totalArbolesAdultos(estado) >= REGLAS.arbolesAdultosParaGanar) {
+    estado.ganado = true;
+  }
+
+  if (estado.robotSembrador && !estado.ganado) {
+    estado.ticksRobot += 1;
+    if (estado.ticksRobot >= REGLAS.intervaloRobotTicks) {
+      estado.ticksRobot = 0;
+      const lugar = buscarLugarParaRobot(estado, jugador);
+      estado.intentosRobot += 1;
+      if (
+        lugar !== null &&
+        plantarInterno(estado, lugar.x, lugar.z, false)
+      ) {
+        eventos.semillasDelRobot.push(lugar);
       }
     }
   }
 
-  estado.oxigeno +=
-    ((arbolesAlInicio / reglas.arbolesPorO2) *
-      (1 + reglas.bonoOxigenoPorDron * estado.drones)) /
-    reglas.ticksPorSegundo;
-
-  const arbolesAlFinal =
-    arbolesAlInicio +
-    aplicarPropagacion(estado, fuentes, celdasFertiles, reglas) +
-    asignarTrabajoRovers(estado, celdasFertiles, reglas);
-  estado.ticks += 1;
-  estado.ganado = arbolesAlFinal >= reglas.arbolesParaGanar;
-  return arbolesAlFinal;
+  eventos.victoriaNueva = estado.ganado;
+  return eventos;
 }

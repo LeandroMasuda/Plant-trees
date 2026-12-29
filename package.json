@@ -8,8 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
-    "simulate": "node scripts/simular.ts"
+    "typecheck": "tsc --noEmit"
   },
   "engines": {
     "node": ">=22.18.0"

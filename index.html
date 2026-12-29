@@ -4,29 +4,107 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#a89168" />
-    <title>Reforesta</title>
+    <meta
+      name="description"
+      content="Una demo de reforestación en primera persona: sembrá, cuidá el bosque y recuperá el planeta."
+    />
+    <title>Reforesta — estación de recuperación ecológica</title>
   </head>
   <body>
     <div id="escena" aria-hidden="true"></div>
+
     <main id="hud" aria-label="Indicadores de la estación">
       <section id="estadisticas" aria-live="off">
         <div class="dato">
-          <span class="etiqueta">O2</span>
-          <strong class="valor" id="oxigeno">0</strong>
+          <span class="etiqueta">Monedas</span>
+          <strong class="valor" id="monedas">0</strong>
         </div>
         <div class="dato">
-          <span class="etiqueta">Árboles</span>
+          <span class="etiqueta">Cargas</span>
+          <strong class="valor" id="cargas">10 / 10</strong>
+        </div>
+        <div class="dato">
+          <span class="etiqueta">Árboles adultos</span>
           <strong class="valor" id="arboles">0</strong>
         </div>
+        <div class="dato" id="dato-progreso">
+          <span class="etiqueta">Recuperación <span id="texto-progreso">0 / 100</span></span>
+          <progress id="progreso" value="0" max="100"></progress>
+        </div>
       </section>
+
       <div id="rendimiento"><span id="fps">--</span> FPS</div>
       <div id="mira" aria-hidden="true"></div>
-      <p id="ayuda" hidden></p>
+      <p id="estado-juego" role="status">WASD para moverte · Clic para sembrar · E mejoras</p>
     </main>
-    <section id="entrada" aria-label="Controles">
-      <p id="instrucciones-controles">WASD para moverte · Mouse para mirar</p>
-      <button id="boton-entrada" type="button">Entrar a la estación</button>
+
+    <section id="entrada" role="dialog" aria-modal="true" aria-labelledby="titulo">
+      <div class="panel">
+        <p class="sobrelinea">Estación de recuperación ecológica</p>
+        <h1 id="titulo">Reforesta</h1>
+        <p class="introduccion">
+          El suelo todavía puede volver a la vida. Sembrá, mejorá la estación y
+          ayudá a crecer el primer bosque del planeta.
+        </p>
+        <div class="controles-resumen" aria-label="Controles">
+          <kbd>WASD · mover</kbd>
+          <kbd>Mouse · mirar</kbd>
+          <kbd>Clic · sembrar</kbd>
+          <kbd>E · mejoras</kbd>
+        </div>
+        <button id="boton-entrada" type="button" disabled>Cargando recursos…</button>
+        <p id="instrucciones-controles">
+          Modelos y texturas locales · La partida comienza al entrar
+        </p>
+      </div>
     </section>
+
+    <section id="mejoras" role="dialog" aria-modal="true" aria-labelledby="titulo-mejoras" hidden>
+      <div class="panel">
+        <div class="cabecera-panel">
+          <div>
+            <p class="sobrelinea">Estación de recuperación</p>
+            <h2 id="titulo-mejoras">Mejoras</h2>
+            <p class="nota-panel">Invertí monedas para acelerar el crecimiento del bosque.</p>
+          </div>
+          <button id="cerrar-mejoras" class="boton-cerrar" type="button" aria-label="Cerrar mejoras">
+            ×
+          </button>
+        </div>
+        <div class="lista-mejoras">
+          <article class="mejora">
+            <h3>Depósito de semillas</h3>
+            <p id="valor-capacidad">10 / 10 cargas disponibles</p>
+            <button id="comprar-capacidad" type="button">MEJORAR</button>
+          </article>
+          <article class="mejora">
+            <h3>Recarga automática</h3>
+            <p id="valor-recarga">Recupera una carga cada 2 s</p>
+            <button id="comprar-recarga" type="button">MEJORAR</button>
+          </article>
+          <article class="mejora">
+            <h3>Crecimiento acelerado</h3>
+            <p id="valor-crecimiento">Maduración en 20 s · 3 etapas</p>
+            <button id="comprar-crecimiento" type="button">MEJORAR</button>
+          </article>
+          <article class="mejora">
+            <h3>Robot sembrador</h3>
+            <p id="valor-robot">Busca un lugar cercano y usa una carga cada 8 s</p>
+            <button id="comprar-robot" type="button">MEJORAR</button>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="victoria" role="dialog" aria-modal="true" aria-labelledby="titulo-victoria" hidden>
+      <div class="panel">
+        <p class="sobrelinea">Planeta restaurado</p>
+        <h2 id="titulo-victoria">¡El bosque volvió!</h2>
+        <p class="introduccion">La estación cumplió su misión. Cien árboles adultos echaron raíces.</p>
+        <p id="tiempo-victoria">Tiempo de partida: 0 min 00 s</p>
+      </div>
+    </section>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
