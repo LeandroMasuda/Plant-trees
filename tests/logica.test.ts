@@ -5,6 +5,8 @@ import {
   comprarRover,
   combinarReglas,
   crearEstadoInicial,
+  esObjetivoDeLimpieza,
+  estaPropagando,
   limpiar,
   obtenerCelda,
   puedeLimpiar,
@@ -60,6 +62,14 @@ describe("acciones sobre celdas", () => {
     expect(obtenerCelda(estado, 22, 24)?.fertil).toBe(true);
     expect(limpiar(estado, 22, 24)).toBe(false);
     expect(limpiar(estado, 0, 0)).toBe(false);
+  });
+
+  it("identifica objetivos de limpieza aunque todavía no alcance el O2", () => {
+    const estado = crearEstadoInicial();
+
+    expect(esObjetivoDeLimpieza(estado, 22, 24)).toBe(true);
+    expect(puedeLimpiar(estado, 22, 24)).toBe(false);
+    expect(esObjetivoDeLimpieza(estado, 21, 24)).toBe(false);
   });
 
   it("expone árboles fraccionarios, pero muestra el total redondeado hacia abajo", () => {
@@ -122,7 +132,16 @@ describe("economía y compras", () => {
 });
 
 describe("tick y propagación", () => {
-  it("propaga 0,1 árboles por tick a cada vecina fértil sin restarlos al origen", () => {
+  it("identifica únicamente celdas fértiles que alcanzaron el umbral de propagación", () => {
+    const celda = { fertil: true, arboles: 199.9 };
+
+    expect(estaPropagando(celda)).toBe(false);
+    celda.arboles = REGLAS.arbolesMinimosParaPropagar;
+    expect(estaPropagando(celda)).toBe(true);
+    expect(estaPropagando({ fertil: false, arboles: 400 })).toBe(false);
+  });
+
+  it("propaga 0,2 árboles por tick a cada vecina fértil sin restarlos al origen", () => {
     const estado = crearEstadoInicial();
     const origen = obtenerCelda(estado, 24, 24);
     if (origen === undefined) {
@@ -133,10 +152,10 @@ describe("tick y propagación", () => {
     tick(estado);
 
     expect(origen.arboles).toBe(200);
-    expect(obtenerCelda(estado, 23, 24)?.arboles).toBeCloseTo(0.1);
-    expect(obtenerCelda(estado, 25, 24)?.arboles).toBeCloseTo(0.1);
-    expect(obtenerCelda(estado, 24, 23)?.arboles).toBeCloseTo(0.1);
-    expect(obtenerCelda(estado, 24, 25)?.arboles).toBeCloseTo(0.1);
+    expect(obtenerCelda(estado, 23, 24)?.arboles).toBeCloseTo(0.2);
+    expect(obtenerCelda(estado, 25, 24)?.arboles).toBeCloseTo(0.2);
+    expect(obtenerCelda(estado, 24, 23)?.arboles).toBeCloseTo(0.2);
+    expect(obtenerCelda(estado, 24, 25)?.arboles).toBeCloseTo(0.2);
     expect(obtenerCelda(estado, 23, 23)?.arboles).toBe(0);
     expect(obtenerCelda(estado, 22, 24)?.arboles).toBe(0);
   });
@@ -155,7 +174,7 @@ describe("tick y propagación", () => {
     expect(obtenerCelda(estado, 23, 24)?.arboles).toBe(0);
 
     tick(estado);
-    expect(obtenerCelda(estado, 23, 24)?.arboles).toBeCloseTo(0.1);
+    expect(obtenerCelda(estado, 23, 24)?.arboles).toBeCloseTo(0.2);
   });
 
   it("suma los envíos de varias fuentes y descarta el excedente de una celda llena", () => {
@@ -196,9 +215,9 @@ describe("tick y propagación", () => {
     origen.arboles = 200;
     tick(
       estadoSemillas,
-      combinarReglas({ arbolesPropagadosPorSegundo: 2 }),
+      combinarReglas({ arbolesPropagadosPorSegundo: 1 }),
     );
-    expect(obtenerCelda(estadoSemillas, 23, 24)?.arboles).toBeCloseTo(0.2);
+    expect(obtenerCelda(estadoSemillas, 23, 24)?.arboles).toBeCloseTo(0.1);
 
     const estadoDron = crearEstadoInicial();
     estadoDron.celdas[0]!.arboles = 100;
@@ -206,7 +225,7 @@ describe("tick y propagación", () => {
     tick(estadoDron, combinarReglas({ bonoOxigenoPorDron: 0.25 }));
     expect(estadoDron.oxigeno).toBeCloseTo(0.125);
     expect(REGLAS.arbolesPorSegundoRover).toBe(2);
-    expect(REGLAS.arbolesPropagadosPorSegundo).toBe(1);
+    expect(REGLAS.arbolesPropagadosPorSegundo).toBe(2);
     expect(REGLAS.bonoOxigenoPorDron).toBe(0.1);
   });
 

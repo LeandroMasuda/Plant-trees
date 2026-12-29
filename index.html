@@ -3,13 +3,30 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#17251c" />
+    <meta name="theme-color" content="#a89168" />
     <title>Reforesta</title>
   </head>
   <body>
-    <main>
-      <h1>Reforesta</h1>
-      <p>El motor del juego está en desarrollo.</p>
+    <div id="escena" aria-hidden="true"></div>
+    <main id="hud" aria-label="Indicadores de la estación">
+      <section id="estadisticas" aria-live="off">
+        <div class="dato">
+          <span class="etiqueta">O2</span>
+          <strong class="valor" id="oxigeno">0</strong>
+        </div>
+        <div class="dato">
+          <span class="etiqueta">Árboles</span>
+          <strong class="valor" id="arboles">0</strong>
+        </div>
+      </section>
+      <div id="rendimiento"><span id="fps">--</span> FPS</div>
+      <div id="mira" aria-hidden="true"></div>
+      <p id="ayuda" hidden></p>
     </main>
+    <section id="entrada" aria-label="Controles">
+      <p id="instrucciones-controles">WASD para moverte · Mouse para mirar</p>
+      <button id="boton-entrada" type="button">Entrar a la estación</button>
+    </section>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

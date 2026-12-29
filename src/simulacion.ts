@@ -33,7 +33,7 @@ export const ESCENARIOS_BALANCE = [
     ajustes: { arbolesPorSegundoRover: 3 },
   },
   {
-    nombre: "B: Propagación 2 árboles/s",
+    nombre: "B: Propagación 2/s (confirmación)",
     ajustes: { arbolesPropagadosPorSegundo: 2 },
   },
   { nombre: "C: Dron +25%", ajustes: { bonoOxigenoPorDron: 0.25 } },
@@ -619,11 +619,11 @@ export function formatearInforme(informes: InformePartida[]): string {
 
   lineas.push(
     "",
-    "Cambios de balance evaluados individualmente; cada simulación recibe un objeto de reglas alternativo y no modifica REGLAS.",
-    "- Base: rover 2/s, propagación 1/s, dron +10%.",
-    "- A: solo rover 3/s.",
-    "- B: solo propagación 2/s.",
-    "- C: solo dron +25%.",
+    "Cada simulación recibe un objeto de reglas alternativo y no modifica REGLAS.",
+    `- Base vigente: rover ${REGLAS.arbolesPorSegundoRover}/s, propagación ${REGLAS.arbolesPropagadosPorSegundo}/s, dron +${Math.round(REGLAS.bonoOxigenoPorDron * 100)}%.`,
+    "- A: rover 3/s sobre el balance base vigente.",
+    "- B: confirma el resultado con override de propagación 2/s, igual al balance base vigente.",
+    "- C: dron +25% sobre el balance base vigente.",
     "",
     "La política anterior intenta su primera compra preferida, luego la secundaria y al final limpia; compra la primera acción asequible.",
     "La mixta reserva el precio del próximo rover, usa el excedente para limpiar y compra el rover cuando alcanza la reserva. Compra un dron solo si cuesta menos que el rover y puede pagarlo sin gastar esa reserva.",

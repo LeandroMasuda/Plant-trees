@@ -34,7 +34,7 @@ export const REGLAS: Readonly<ReglasJuego> = Object.freeze({
   arbolesPorClic: 5,
   arbolesPorO2: 100,
   arbolesMinimosParaPropagar: 200,
-  arbolesPropagadosPorSegundo: 1,
+  arbolesPropagadosPorSegundo: 2,
   costoLimpiar: 20,
   costoInicialRover: 50,
   costoInicialDron: 200,
@@ -74,8 +74,6 @@ export interface EstadoJuego {
 }
 
 const totalCeldas = REGLAS.anchoMapa * REGLAS.altoMapa;
-const arbolesPropagadosPorTick =
-  REGLAS.arbolesPropagadosPorSegundo / REGLAS.ticksPorSegundo;
 const arbolesRoverPorTick =
   REGLAS.arbolesPorSegundoRover / REGLAS.ticksPorSegundo;
 
@@ -126,6 +124,13 @@ export function obtenerCelda(
 ): Celda | undefined {
   const indice = indiceCelda(x, y);
   return indice === undefined ? undefined : estado.celdas[indice];
+}
+
+export function estaPropagando(
+  celda: Celda,
+  reglas: Readonly<ReglasJuego> = REGLAS,
+): boolean {
+  return celda.fertil && celda.arboles >= reglas.arbolesMinimosParaPropagar;
 }
 
 export function totalArboles(estado: EstadoJuego): number {
@@ -202,7 +207,7 @@ function tieneVecinaFertil(estado: EstadoJuego, x: number, y: number): boolean {
   });
 }
 
-export function puedeLimpiar(
+export function esObjetivoDeLimpieza(
   estado: EstadoJuego,
   x: number,
   y: number,
@@ -215,8 +220,18 @@ export function puedeLimpiar(
   return (
     celda !== undefined &&
     !celda.fertil &&
-    estado.oxigeno >= REGLAS.costoLimpiar &&
     tieneVecinaFertil(estado, x, y)
+  );
+}
+
+export function puedeLimpiar(
+  estado: EstadoJuego,
+  x: number,
+  y: number,
+): boolean {
+  return (
+    esObjetivoDeLimpieza(estado, x, y) &&
+    estado.oxigeno >= REGLAS.costoLimpiar
   );
 }
 
@@ -391,7 +406,7 @@ export function tick(
     arbolesAlInicio += celda.arboles;
     if (celda.fertil) {
       celdasFertiles.push(indice);
-      if (celda.arboles >= reglas.arbolesMinimosParaPropagar) {
+      if (estaPropagando(celda, reglas)) {
         fuentes.push(indice);
       }
     }
